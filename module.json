@@ -2,7 +2,7 @@
   "id": "briefing",
   "name": "Briefing",
   "description": "One or two sentences, written by AI, about what matters for your family right now. It asks your other modules what they know, like the weather and today's plans, and is rewritten through the day.",
-  "version": "1.1.0",
+  "version": "1.1.1",
   "contract": 1,
   "looks": true,
   "views": [
@@ -10,7 +10,7 @@
     { "id": "setup", "sizes": ["setup"] }
   ],
   "settings": [
-    { "id": "length", "label": "Length", "type": "choice", "views": ["text"], "hint": "The letters are as big as the text allows. A shorter one is easier to read from far away.", "options": [
+    { "id": "length", "label": "Length", "type": "choice", "views": ["text"], "hint": "A shorter text has bigger letters, so it's easier to read from far away. For smaller letters, use Text size.", "options": [
       { "value": "fits", "label": "Fits the tile" },
       { "value": "short", "label": "Short: one sentence" },
       { "value": "medium", "label": "Medium: one or two sentences" },

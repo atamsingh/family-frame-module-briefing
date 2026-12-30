@@ -75,6 +75,8 @@ const TILE = `
   button.tile { cursor: pointer; } button.tile:focus-visible { outline: 3px solid var(--accent); outline-offset: -4px; }
   .room { flex: 1; min-width: 0; height: 100%; display: flex; align-items: center; }
   p { margin: 0; width: 100%; line-height: 1.22; font-weight: 500; text-wrap: balance; }
+  /* Smaller letters don't fill the tile, so then each line goes on to the edge. */
+  p.smaller { text-wrap: wrap; text-wrap: pretty; }
   p.quiet { color: var(--dim); }
   svg { height: .72em; width: .72em; margin-inline-end: .32em; vertical-align: -.02em; fill: var(--accent); }
 `;
@@ -137,6 +139,7 @@ function fit(room, p, texts, em, { good, low, scale = 1, keep = false }) {
   };
   const shown = usual();
   if (scale === 1 || (!shown && scale > 1)) return !!shown;
+  p.classList.toggle("smaller", scale < 1);
   const write = (text) => p.replaceChildren(icon, `\u2060${text}`);
   /** As large as fits between two sizes, or 0. It's left that way. */
   const largest = (text, from, to) => {
