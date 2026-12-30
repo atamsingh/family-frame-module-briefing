@@ -1,0 +1,54 @@
+{
+  "id": "briefing",
+  "name": "Briefing",
+  "description": "One or two sentences, written by AI, about what matters for your family right now. It asks your other modules what they know, like the weather and today's plans, and is rewritten through the day.",
+  "version": "1.0.0",
+  "contract": 1,
+  "looks": true,
+  "views": [
+    { "id": "text", "sizes": ["12x2", "6x4", "12x1", "12x4", "8x2", "6x2", "4x4"], "min": "4x1", "max": "12x6" },
+    { "id": "setup", "sizes": ["setup"] }
+  ],
+  "settings": [
+    { "id": "length", "label": "Length", "type": "choice", "views": ["text"], "hint": "The letters are as big as the text allows. A shorter one is easier to read from far away.", "options": [
+      { "value": "fits", "label": "Fits the tile" },
+      { "value": "short", "label": "Short: one sentence" },
+      { "value": "medium", "label": "Medium: one or two sentences" },
+      { "value": "long", "label": "Long: two or three sentences" }
+    ] }
+  ],
+  "models": [
+    {
+      "id": "writer",
+      "for": "Writes the briefing from what your other modules know. Once an hour from 6:00 to 22:00, or as often as you choose, and only while a screen shows it.",
+      "needs": ["json"],
+      "size": "large",
+      "optional": true,
+      "suggest": {
+        "anthropic": "claude-sonnet-5-6",
+        "openai": "gpt-6.2-sol",
+        "gemini": "gemini-4-neon",
+        "openrouter": "anthropic/claude-sonnet-5.6"
+      }
+    }
+  ],
+  "actions": [
+    {
+      "id": "now", "title": "See the briefing", "kind": "look",
+      "description": "The short text about the family's day that's on the wall now: when it was written, by whom, and until when it shows. Also what you need to write a new one: the lengths the tiles use, with the most characters for each, how the family writes times, what the family wants you to know, and which modules to leave out. Call it before briefing_write."
+    },
+    {
+      "id": "write", "title": "Write the briefing", "kind": "change",
+      "description": "Puts a new text on the wall in place of the one that's there. First call briefing_now, then look at the family's other tools: plans, weather, chores, notes, whatever there is. Then write one or two short sentences to read at a glance: plain and warm, without a greeting, emoji, list or line break. Say only what's still ahead, today first: weather that changes what people do and what to do about it, then the next one or two plans that stand out, with their times. Tomorrow morning only in the evening. Leave out routine things and what's over, and invent nothing. If nothing stands out, say so kindly in a few words. Give text, or one for each length that briefing_now names. If something is too long, nothing changes and the answer says what to fix.",
+      "input": {
+        "properties": {
+          "text": { "type": "string", "maxLength": 2000, "description": "One text for every tile. It has to fit the shortest length in use" },
+          "short": { "type": "string", "maxLength": 2000, "description": "For tiles with the length short" },
+          "medium": { "type": "string", "maxLength": 2000, "description": "For tiles with the length medium" },
+          "long": { "type": "string", "maxLength": 2000, "description": "For tiles with the length long" },
+          "until": { "type": "string", "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}$", "description": "When it stops being true, later today in the family's time, like 2027-01-12T15:00. Use the time of the first plan you name: after that the text is out of date. The frame doesn't write over it before then. Left out, it stays until the frame's own next writing, or midnight if the frame doesn't write" }
+        }
+      }
+    }
+  ]
+}
