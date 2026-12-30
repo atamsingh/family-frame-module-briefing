@@ -41,15 +41,36 @@ const LEAST = 0.75;
 const MOST = 4.4;
 
 /** The longest text that has room in big letters, for a tile of any size. A letter is about half as wide as it's high, and
- *  lines don't fill up to the end. */
-export function lengthFor(cols, rows) {
-  const wide = (cols - 0.14) / 0.3 - 1.6, high = (rows - 0.14) / 0.3 - 0.7;
+ *  lines don't fill up to the end. `scale` is how large someone wants the letters: smaller ones leave room for a longer text. */
+export function lengthFor(cols, rows, scale = 1) {
+  const wide = (cols - 0.14) / 0.3 / scale - 1.6, high = (rows - 0.14) / 0.3 / scale - 0.7;
   const letters = Math.floor(wide / (GOOD * 0.5)) * Math.max(Math.floor(high / (GOOD * 1.22)), 1) * 0.92;
   return ["long", "medium", "short"].find((l) => LIMITS[l] <= letters) ?? "short";
 }
 
+/** The texts in the order to try them at the usual size: the longest of at most `length`, and then what's longer, as in server.js. */
+export function inOrder(texts, length) {
+  const count = (t) => [...t].length, sorted = [...texts].sort((a, b) => count(b) - count(a)), long = (t) => count(t) > LIMITS[length] * 1.15;
+  return [...sorted.filter((t) => !long(t)), ...sorted.filter(long).reverse()];
+}
+/** What to show when someone wants the letters at `scale`, which is where that's decided. `usual` is what it would be without
+ *  that, `{ text, size }`. The first text that fits at `scale` times its size, or else the largest: smaller letters make room for a
+ *  longer text, and larger ones need a shorter one. `largest(text, from, to)` is how large it can be, or 0. */
+export function scaled(texts, usual, scale, least, largest) {
+  const want = Math.max(usual.size * scale, least), from = Math.min(usual.size, want);
+  let best = { text: usual.text, size: 0 };
+  for (const text of [...texts].sort((a, b) => b.length - a.length)) {
+    if (scale > 1 && text.length > usual.text.length) continue;
+    const size = largest(text, from, want);
+    if (size > best.size) best = { text, size };
+    if (size >= want) break;
+  }
+  return best;
+}
+
+/** Everything in it is as if the letters have their usual size, so `fit` can go by that. */
 const TILE = `
-  .tile { width: 100%; height: 100%; padding: .3em .8em; border: 0; margin: 0; background: none; color: inherit; font: inherit; text-align: start; display: flex; align-items: center; overflow: hidden; }
+  .tile { width: 100%; height: 100%; padding: .3em .8em; border: 0; margin: 0; background: none; color: inherit; font: inherit; font-size: calc(1em / var(--text-scale, 1)); text-align: start; display: flex; align-items: center; overflow: hidden; }
   .tile.low { padding: .15em .6em; } .tile.high { padding: .5em .9em; }
   button.tile { cursor: pointer; } button.tile:focus-visible { outline: 3px solid var(--accent); outline-offset: -4px; }
   .room { flex: 1; min-width: 0; height: 100%; display: flex; align-items: center; }
@@ -79,18 +100,19 @@ const together = (text) => text.replace(/(\d) (?=[ap]\.?m\b)/gi, "$1\u00a0").rep
 /** Lets a very long word go on in the next line, with a hyphen where that happens. */
 export const hyphened = (text) => text.replace(/[\p{L}\p{M}]{14,}/gu, (word) => { const l = [...word]; return l.map((c, i) => (i > 4 && i < l.length - 4 && i % 3 === 0 ? `\u00ad${c}` : c)).join(""); });
 
-/** Puts in the first of `texts` that fits, in the largest letters that do. Says whether one did. */
-function fit(room, p, texts, em, good, low) {
+/** Puts in the first of `texts` that fits, in the largest letters that do, or in what `scaled` makes of that. Says whether one did.
+ *  With `keep`, it never changes to a text that comes later than the one it would usually show. */
+function fit(room, p, texts, em, { good, low, scale = 1, keep = false }) {
   const wide = room.clientWidth, high = room.clientHeight;
   if (!wide || !high) return true; // not on the screen: measured again when it is
   const coarse = globalThis.matchMedia?.("(pointer: coarse)").matches;
-  const least = Math.max(LEAST * em, coarse && !low ? 13 : 11), most = Math.max(MOST * em, least);
+  const readable = coarse && !low ? 13 : 11, least = Math.max(LEAST * em, readable), most = Math.max(MOST * em, least);
   const icon = p.firstChild;
   const fits = (size) => { p.style.fontSize = `${size}px`; return p.scrollWidth <= wide + 0.5 && p.getBoundingClientRect().height <= high + 0.5; };
   const lines = (size) => Math.round(p.getBoundingClientRect().height / (size * 1.22));
-  const search = (from, ok) => {
-    let a = from, b = most;
-    while (b - a > 0.4) { const m = (a + b) / 2; if (ok(m)) a = m; else b = m; }
+  const search = (from, ok, to = most, near = 0.4) => {
+    let a = from, b = to;
+    while (b - a > near) { const m = (a + b) / 2; if (ok(m)) a = m; else b = m; }
     ok(a);
     return a;
   };
@@ -110,14 +132,30 @@ function fit(room, p, texts, em, good, low) {
     return whole >= GOOD * em || split === text ? whole : biggest(split, from) > whole * 1.3 || (whole ? biggest(text, from) : 0);
   };
   // Big letters first, if a shorter text makes that possible. Then any that can be read.
-  for (const from of [Math.max(good * em, least), least]) for (const text of texts.map(together)) if (put(text, from)) return true;
-  return false;
+  const usual = () => {
+    for (const from of [Math.max(good * em, least), least]) for (const text of texts) if (put(together(text), from)) return { text, size: parseFloat(p.style.fontSize) };
+  };
+  const shown = usual();
+  if (scale === 1 || (!shown && scale > 1)) return !!shown;
+  const write = (text) => p.replaceChildren(icon, `\u2060${text}`);
+  /** As large as fits between two sizes, or 0. It's left that way. */
+  const largest = (text, from, to) => {
+    for (const way of new Set([together(text), hyphened(together(text))])) {
+      write(way);
+      if (fits(to)) return to;
+      if (from < to && fits(from)) return search(from, fits, to, 0.05);
+    }
+    return 0;
+  };
+  // What didn't fit at all may do so in smaller letters.
+  const { text, size } = scaled(keep && shown ? texts.slice(0, texts.indexOf(shown.text) + 1) : texts, shown ?? { text: texts[0], size: least }, scale, readable, largest);
+  return size > 0 && largest(text, size, size) > 0;
 }
 
 function mountTile(el, frame) {
-  const { cols, rows, settings } = frame;
+  const { cols, rows, settings } = frame, scale = frame.text ?? 1;
   const chosen = LIMITS[settings.length] ? settings.length : null;
-  const length = chosen ?? lengthFor(cols, rows);
+  const usual = chosen ?? lengthFor(cols, rows), length = chosen ?? lengthFor(cols, rows, scale);
   const style = h("style", null, TILE), size = rows < 2 ? " low" : rows > 2 ? " high" : "";
   let shown = null, gone = 0, asked = 0, dirty = true, over = false, problem = null;
 
@@ -130,10 +168,10 @@ function mountTile(el, frame) {
     const setup = state.state === "key" || (state.state === "nothing" && state.off) || state.state === "failed";
     const p = h("p", { class: text ? "" : "quiet", role: "status" }, sparkle()), room = h("span", { class: "room" }, p);
     el.replaceChildren(style, setup ? h("button", { class: `tile${size}`, onclick: () => frame.openSetup() }, room) : h("div", { class: `tile${size}` }, room));
-    const em = parseFloat(getComputedStyle(el).fontSize) || (frame.cell ?? 40) * 0.3;
-    if (fit(room, p, text ? state.texts : words(state), em, !text ? GOOD : chosen ? LEAST : 1, rows < 2)) return;
+    const em = parseFloat(getComputedStyle(el.lastChild).fontSize) || (frame.cell ?? 40) * 0.3, low = rows < 2;
+    if (fit(room, p, !text ? words(state) : length === usual ? state.texts : inOrder(state.texts, usual), em, { good: !text ? GOOD : chosen ? LEAST : 1, low, scale, keep: !!chosen })) return;
     p.classList.add("quiet");
-    if (!fit(room, p, ["There's no room for this text. Make the tile bigger, or choose a shorter length.", "This tile is too small", "Too small"], em, LEAST, rows < 2)) p.replaceChildren(p.firstChild);
+    if (!fit(room, p, ["There's no room for this text. Make the tile bigger, or choose a shorter length.", "This tile is too small", "Too small"], em, { good: LEAST, low, scale })) p.replaceChildren(p.firstChild);
   };
   const visible = () => !document.hidden && (el.checkVisibility?.({ visibilityProperty: true }) ?? true);
   const load = async () => {
@@ -160,7 +198,7 @@ function mountTile(el, frame) {
   const done = () => { over = true; document.fonts?.removeEventListener("loadingdone", again); sized.disconnect(); clearInterval(timer); };
 
   if (frame.example) {
-    shown = { state: "text", texts: EXAMPLES[length] };
+    shown = { state: "text", texts: [...new Set([usual, length])].flatMap((l) => EXAMPLES[l]) };
     gone = Infinity;
     draw();
     return done;

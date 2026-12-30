@@ -31,7 +31,8 @@ It asks for what a module tells by itself. A question that needs something fille
 
 ![Every size](docs/views.png)
 
-Any size from 4x1 to 12x6. The letters are as large as the text allows, and the text is as long as the tile has room for:
+Any size from 4x1 to 12x6. The letters are as large as the text allows, and the text is as long as the tile has room for. A tile's Text size
+makes the letters smaller, with a longer text when there's room, or larger, with a shorter one:
 
 | Length | At most | Where it's used |
 |---|---|---|

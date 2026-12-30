@@ -487,3 +487,24 @@ test("times the way a screen shows them, and hyphens only in very long words", (
   assert.equal(views.hyphened("Umbrellas at 4"), "Umbrellas at 4");
   assert.ok(views.hyphened("Donaudampfschifffahrt").includes("\u00ad"));
 });
+
+test("smaller letters make room for a longer text, and larger ones need a shorter one", () => {
+  const { inOrder, lengthFor, scaled } = views, [short, medium, long] = [40, 110, 190].map((n) => "x".repeat(n));
+  assert.deepEqual([0.6, 1, 1.6].map((scale) => lengthFor(12, 2, scale)), ["long", "medium", "short"]);
+  assert.deepEqual(inOrder([short, medium, long], "medium"), [medium, short, long]);
+  // About how large a text can be in one tile: twice as long is a third smaller.
+  const largest = (text, from, to) => { const most = 400 / text.length ** 0.5; return most >= to ? to : most >= from ? most : 0; };
+  const usual = { text: medium, size: 38 }, at = (scale, texts = [long, medium, short]) => scaled(texts, usual, scale, 11, largest);
+  assert.deepEqual([at(0.6).text, at(0.8).text, at(1).text, at(1.3).text], [long, medium, medium, short]);
+  assert.equal(at(0.6).size, 38 * 0.6);
+  assert.equal(at(1.3).size, 38 * 1.3);
+  let last = 0;
+  for (let p = 60; p <= 160; p += 10) {
+    const { size } = at(p / 100);
+    assert.ok(size >= last && size <= (38 * p) / 100 + 1e-9, `${p}: ${size}`);
+    last = size;
+  }
+  assert.equal(at(1.6, [medium]).text, medium);
+  assert.ok(at(1.6, [medium]).size >= 38, "never smaller than usual");
+  assert.equal(scaled([medium], { text: medium, size: 15 }, 0.6, 13, largest).size, 13, "still readable on a phone");
+});
