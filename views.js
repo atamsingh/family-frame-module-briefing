@@ -273,10 +273,10 @@ function mountSetup(el, frame) {
   const nowPart = () => {
     const { text, ready, busy, press, problem } = known;
     const no = typeof press === "string" ? press : press?.closed ? `It's only written between ${timeOf(known.from)} and ${timeOf(known.to)}.` : press ? `You can press it again at ${timeOf(press.again)}.` : null;
-    return h("section", null, h("h2", null, "On the wall now"),
+    return h("section", null, h("h2", null, "What it says now"),
       h("div", { class: "now" },
         text ? [h("b", null, text.texts.at(-1)), h("small", null, `Written at ${timeOf(text.at)} by ${text.by === "ai" ? "AI" : text.by}.${text.texts.length > 1 ? " Smaller tiles show a shorter one." : ""}`)]
-          : h("p", { class: "dim" }, busy ? "Writing it now…" : ready ? "Nothing yet. It's written when a tile is on the wall." : "Nothing yet."),
+          : h("p", { class: "dim" }, busy ? "Writing it now…" : ready ? "Nothing yet. It's written when a screen shows a Briefing tile." : "Nothing yet."),
         problem && !busy && h("p", { class: "bad" }, `The last try didn't work. ${problem}`)),
       ready ? h("div", { class: "row" }, h("button", { class: "main", id: "again", disabled: !!no || busy || sending, onclick: () => void send("again", {}, "now") }, busy ? "Writing…" : "Write it again now"), no && !busy && h("small", null, no))
         : h("p", null, text ? "Your frame can also write it by itself. Choose an AI key for Briefing in Settings, under Modules." : "To begin, choose an AI key for Briefing in Settings, under Modules. Or connect an assistant like Claude in Settings, under Assistants, and say: “Write our briefing.” Some can do that every morning by themselves."),
