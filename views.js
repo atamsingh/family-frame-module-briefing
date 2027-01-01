@@ -87,14 +87,16 @@ const EXAMPLES = {
   long: ["Rain from 3 pm, so take umbrellas to Maya's football at 4. Grandma comes for dinner at 6:30, and the table still needs setting. Tomorrow starts early: Sam's train leaves at 7:10."],
 };
 
-/** What a tile says when there's no text: the first that fits, so the last one is short. */
-export function words({ state, at, why, off }) {
+/** What a tile says when there's no text: the first that fits, so the last one is short. Without `may`, this screen can't set anything up. */
+export function words({ state, at, why, off }, may = true) {
+  if (!may && state === "key") return ["Your day in a sentence or two. It isn't set up yet. Someone who signs in can do that.", "Briefing isn't set up yet. Someone who signs in can do that.", "Not set up yet"];
+  if (!may && state === "nothing" && off) return ["Every module is switched off, so there's nothing to write about. Someone who signs in can choose what it reads.", "There's nothing to write about", "Nothing to write about"];
   if (state === "key") return ["Your day in a sentence or two. To begin, choose an AI key for Briefing, or ask an assistant like Claude to write it. Tap to see how.", "Choose an AI key, or ask an assistant to write this. Tap to see how.", "Tap to set up Briefing"];
   if (state === "assistant") return ["Nothing new right now. Ask your assistant to write the next one.", "Nothing new right now"];
   if (state === "closed") return [`The next one comes at ${timeOf(at)}`];
   if (state === "writing") return ["Writing it now…"];
   if (state === "nothing") return off ? ["Every module is switched off, so there's nothing to write about. Tap to choose what it reads.", "Tap to choose what it reads"] : ["There's nothing to write about yet. Add other modules first, like a calendar or the weather.", "Add other modules first, like a calendar", "Add other modules first"];
-  return [`Couldn't write it. ${why ?? ""} It tries again by itself.`, "Couldn't write it. It tries again by itself.", "Couldn't write it yet"];
+  return [why && `Couldn't write it. ${why} It tries again by itself.`, "Couldn't write it. It tries again by itself.", "Couldn't write it yet"].filter(Boolean);
 }
 
 /** Keeps "at 4" and "3 pm" on one line. */
@@ -156,7 +158,7 @@ function fit(room, p, texts, em, { good, low, scale = 1, keep = false }) {
 }
 
 function mountTile(el, frame) {
-  const { cols, rows, settings } = frame, scale = frame.text ?? 1;
+  const { cols, rows, settings } = frame, scale = frame.text ?? 1, may = frame.maySetUp !== false; // an older frame doesn't say
   const chosen = LIMITS[settings.length] ? settings.length : null;
   const usual = chosen ?? lengthFor(cols, rows), length = chosen ?? lengthFor(cols, rows, scale);
   const style = h("style", null, TILE), size = rows < 2 ? " low" : rows > 2 ? " high" : "";
@@ -168,11 +170,11 @@ function mountTile(el, frame) {
     if (!shown && !problem) return void el.replaceChildren(style);
     const state = shown ?? { state: "failed", why: problem };
     const text = state.state === "text";
-    const setup = state.state === "key" || (state.state === "nothing" && state.off) || state.state === "failed";
+    const setup = may && (state.state === "key" || (state.state === "nothing" && state.off) || state.state === "failed");
     const p = h("p", { class: text ? "" : "quiet", role: "status" }, sparkle()), room = h("span", { class: "room" }, p);
     el.replaceChildren(style, setup ? h("button", { class: `tile${size}`, onclick: () => frame.openSetup() }, room) : h("div", { class: `tile${size}` }, room));
     const em = parseFloat(getComputedStyle(el.lastChild).fontSize) || (frame.cell ?? 40) * 0.3, low = rows < 2;
-    if (fit(room, p, !text ? words(state) : length === usual ? state.texts : inOrder(state.texts, usual), em, { good: !text ? GOOD : chosen ? LEAST : 1, low, scale, keep: !!chosen })) return;
+    if (fit(room, p, !text ? words(state, may) : length === usual ? state.texts : inOrder(state.texts, usual), em, { good: !text ? GOOD : chosen ? LEAST : 1, low, scale, keep: !!chosen })) return;
     p.classList.add("quiet");
     if (!fit(room, p, ["There's no room for this text. Make the tile bigger, or choose a shorter length.", "This tile is too small", "Too small"], em, { good: LEAST, low, scale })) p.replaceChildren(p.firstChild);
   };
@@ -279,7 +281,7 @@ function mountSetup(el, frame) {
           : h("p", { class: "dim" }, busy ? "Writing it now…" : ready ? "Nothing yet. It's written when a screen shows a Briefing tile." : "Nothing yet."),
         problem && !busy && h("p", { class: "bad" }, `The last try didn't work. ${problem}`)),
       ready ? h("div", { class: "row" }, h("button", { class: "main", id: "again", disabled: !!no || busy || sending, onclick: () => void send("again", {}, "now") }, busy ? "Writing…" : "Write it again now"), no && !busy && h("small", null, no))
-        : h("p", null, text ? "Your frame can also write it by itself. Choose an AI key for Briefing in Settings, under Modules." : "To begin, choose an AI key for Briefing in Settings, under Modules. Or connect an assistant like Claude in Settings, under Assistants, and say: “Write our briefing.” Some can do that every morning by themselves."),
+        : h("p", null, text ? "Your frame can also write it by itself. Choose an AI key for Briefing in Settings, under Modules." : "To begin, choose an AI key for Briefing in Settings, under Modules. Or connect an assistant like Claude in Settings, under AI and keys, and say: “Write our briefing.” Some can do that every morning by themselves."),
       told("now"));
   };
   const oftenPart = () => {

@@ -49,8 +49,8 @@ async function open({ at, zone = "Europe/London", kept = new Map(), modules = HO
     }),
   });
   servers.push(server);
-  const call = async (path, body) => {
-    const r = await server.fetch(new Request(`http://frame/${path}`, body && { method: "POST", body: JSON.stringify(body) }));
+  const call = async (path, body, headers) => {
+    const r = await server.fetch(new Request(`http://frame/${path}`, { headers, ...(body && { method: "POST", body: JSON.stringify(body) }) }));
     return { status: r.status, ...(await r.json()) };
   };
   /** A tile that asks. */
@@ -378,6 +378,43 @@ test("the setup is saved, checked, and only changes what it's given", async () =
   assert.ok(f.asked[0].prompt.includes("Grandma can't do stairs."));
   const g = await open({ kept: f.kept });
   assert.equal((await g.call("setup")).every, "180");
+});
+
+test("a phone or screen with a link shows the text, and sets nothing up", async () => {
+  const f = await open({ at: "2027-01-12T08:00:00Z" }), no = { status: 403, error: "Only someone who signs in can change that." };
+  await f.call("setup", { about: "Private words" });
+  const kept = JSON.stringify(f.kept.get("setup"));
+  for (const from of ["phone", "screen"]) {
+    const linked = (path, body) => f.call(path, body, { "x-frame-link": from });
+    for (const [path, body] of [["setup"], ["setup", { every: "30" }], ["setup", { about: "" }], ["setup", { read: { id: "jobs", on: false } }], ["again", {}]]) assert.deepEqual(await linked(path, body), no, `${from}: ${path}`);
+  }
+  assert.deepEqual([JSON.stringify(f.kept.get("setup")), f.asked.length], [kept, 0]);
+
+  // It's watching like any other screen, so that's enough to have it written.
+  const tile = () => f.call("now?length=medium&clock=24", undefined, { "x-frame-link": "screen" });
+  assert.equal((await tile()).state, "writing");
+  for (let i = 0; i < 4; i++) { mock.timers.tick(20_000); await settle(); }
+  const shown = await tile();
+  assert.deepEqual([shown.state, shown.texts[0]], ["text", "A medium text."]);
+  assert.doesNotMatch(JSON.stringify(shown), /Private/);
+  assert.equal((await f.call("again", {})).status, 200);
+  assert.equal((await f.call("setup")).about, "Private words");
+});
+
+test("why it couldn't be written is for whoever can do something about it", async () => {
+  await quiet(async () => {
+    const f = await open({ at: "2027-01-12T08:00:00Z", answer: () => { throw new Error("The key secret-part has no credit."); } });
+    await f.pass(MINUTE);
+    assert.match((await f.tile()).why, /secret-part/);
+    assert.deepEqual(await f.call("now?length=medium&clock=24", undefined, { "x-frame-link": "phone" }), { status: 200, state: "failed" });
+  });
+  assert.equal(views.words({ state: "failed" })[0], "Couldn't write it. It tries again by itself.");
+});
+
+test("where nobody may set up, no words ask for a tap", () => {
+  for (const state of [{ state: "key" }, { state: "nothing", off: true }, { state: "nothing" }, { state: "assistant" }, { state: "writing" }, { state: "closed", at: 360 }, { state: "failed" }]) for (const text of views.words(state, false)) assert.doesNotMatch(text, /Tap|Choose|key/, text);
+  assert.match(views.words({ state: "key" }, false)[0], /isn't set up yet\. Someone who signs in can do that/);
+  assert.match(views.words({ state: "key" })[0], /Tap to see how/);
 });
 
 test("without a key it says so, and asks nobody", async () => {

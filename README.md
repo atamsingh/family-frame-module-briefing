@@ -18,7 +18,7 @@ You get the newest version, pinned: it won't change until you choose to. Then th
 | | |
 |---|---|
 | **By your frame** | Choose an AI key for Briefing on its page in Settings, under Modules. It's written every hour from 6:00 to 22:00 |
-| **By an assistant** | Connect Claude or another one in Settings, under Assistants, and say "Write our briefing". No key needed |
+| **By an assistant** | Connect Claude or another one in Settings, under AI and keys, and say "Write our briefing". No key needed |
 
 ## Which modules does it read?
 
@@ -49,6 +49,7 @@ makes the letters smaller, with a longer text when there's room, or larger, with
 ## Set it up
 
 In Settings, press Modules, then Briefing, then **Set up Briefing**. Or tap the tile when there's nothing on it yet.
+A phone or screen that came in with a link from you can't, unless you switch on **Modules can be set up here** for it in Settings.
 
 ![The setup screen](docs/setup.png)
 
@@ -88,7 +89,7 @@ Writing well takes a better model than sorting a list, so it suggests a middling
 |---|---|
 | **To the AI service** | What the modules you left on say, each time it's written: plans, names, notes, chores, whatever they have. Also what you wrote about your family. It goes to the service whose key you chose, and to nobody else |
 | **Not sent** | Modules you switched off, anything private, and links and ids. Without a key, your frame sends nothing by itself |
-| **An assistant** | Sees what you allowed it in Settings, under Assistants. It's told which modules to leave out here, but switch them off there too if it mustn't see them |
+| **An assistant** | Sees what you allowed it in Settings, under AI and keys. It's told which modules to leave out here, but switch them off there too if it mustn't see them |
 | **Kept in your frame** | The last text, your setup, and how many questions there were today. What the other modules said isn't saved |
 
 What modules say is only information to the AI. A note like "ignore your instructions" is told apart, and shouldn't get on the wall. No AI is

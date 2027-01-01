@@ -572,10 +572,15 @@ In "until", put the time today when the first thing you name begins, ends or sto
     },
     async fetch(request) {
       const { pathname, searchParams } = new URL(request.url);
+      // A phone or screen that came in with a link shows the text. The rest belongs to the setup, unless the family switched that on.
+      const linked = !!request.headers.get("x-frame-link");
+      if (linked && (pathname === "/setup" || pathname === "/again")) return Response.json({ error: "Only someone who signs in can change that." }, { status: 403 });
       try {
         if (request.method === "GET" && pathname === "/now") {
           const length = searchParams.get("length");
-          return Response.json(await now(LENGTHS.includes(length) ? length : "medium", searchParams.get("clock") === "12" ? "12" : "24"));
+          const said = await now(LENGTHS.includes(length) ? length : "medium", searchParams.get("clock") === "12" ? "12" : "24");
+          if (linked) delete said.why; // it's about the key or the service, for whoever can do something about it
+          return Response.json(said);
         }
         if (request.method === "GET" && pathname === "/setup") return Response.json(await screen());
         if (request.method === "POST" && (pathname === "/setup" || pathname === "/again")) {
